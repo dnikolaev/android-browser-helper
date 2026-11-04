@@ -30,6 +30,7 @@ import androidx.annotation.Nullable;
 import androidx.browser.customtabs.CustomTabColorSchemeParams;
 import androidx.browser.customtabs.CustomTabsCallback;
 import androidx.browser.customtabs.CustomTabsIntent;
+import androidx.browser.customtabs.CustomTabsSession;
 import androidx.browser.trusted.FileHandlingData;
 import androidx.browser.trusted.TrustedWebActivityDisplayMode;
 import androidx.browser.trusted.TrustedWebActivityIntentBuilder;
@@ -244,7 +245,12 @@ public class LauncherActivity extends Activity {
                 mSplashScreenStrategy,
                 () -> {
                     mBrowserWasLaunched = true;
-                    finish();
+                    try {
+                        CustomTabsSession session = mTwaLauncher.getSession();
+                        if (session != null) onCustomTabsSessionAvailable(session);
+                    } finally {
+                        finish();
+                    }
                 },
                 getFallbackStrategy());
 
@@ -286,6 +292,31 @@ public class LauncherActivity extends Activity {
     protected LauncherActivityMetadata getMetadata() {
         return mMetadata;
     }
+
+    /**
+     * Returns the current CustomTabsSession from the TwaLauncher.
+     *
+     * The session becomes available after the TWA is launched and the service connects.
+     * Can be used for advanced features like PostMessage.
+     *
+     * @return The active CustomTabsSession, or null if TWA hasn't launched yet or service disconnected
+     */
+    @Nullable
+    protected CustomTabsSession getCustomTabsSession() {
+        return mTwaLauncher != null ? mTwaLauncher.getSession() : null;
+    }
+
+    /**
+     * Called once the Trusted Web Activity has been launched with an established
+     * CustomTabsSession, right before this Activity finishes. Not called when the launch falls
+     * back to a Custom Tab or a WebView. Override to start work that needs the session, for
+     * example to request a PostMessage channel. The connection to the browser is unbound in
+     * {@link #onDestroy}, so the session may stop working after that. The default
+     * implementation does nothing.
+     *
+     * @param session The session the Trusted Web Activity was launched with.
+     */
+    protected void onCustomTabsSessionAvailable(@NonNull CustomTabsSession session) {}
 
     private boolean splashScreenNeeded() {
         // Splash screen was not requested.
